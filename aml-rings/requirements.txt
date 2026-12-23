@@ -1,0 +1,5 @@
+networkx>=3.2
+numpy
+pandas
+scikit-learn
+joblib

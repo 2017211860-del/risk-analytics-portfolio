@@ -1,0 +1,7 @@
+numpy
+pandas>=2.2
+pyarrow
+scikit-learn
+xgboost
+matplotlib
+joblib

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RiskPilot · 新客首借策略实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;font:14px/1.6 "Microsoft YaHei",sans-serif;color:#142b43;font-variant-numeric:tabular-nums}
+header{background:#102941;color:#fff}nav,main{max-width:1200px;margin:auto;padding:0 26px}
+nav,.row,.tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{min-height:64px}
+nav strong{font:700 21px Arial}nav span{color:#b6c8da}nav em{margin-left:auto;color:#83e1cc;font-style:normal}
+main{padding-bottom:70px}h1{font-size:27px;margin:26px 0 3px}h2{font-size:17px;margin:0}p{margin:6px 0;color:#526882}
+section,.cards>div{background:white;border:1px solid #e0e6ef;border-radius:13px;padding:19px 21px;margin-top:16px}
+.cards,.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.grid{grid-template-columns:1fr 1fr}
+.cards b{display:block;font:600 30px/1.6 Arial}.cards span,small{color:#64758a}.accent{color:#00796b}.warn{color:#b14d14}
+button,input,select,textarea{border:1px solid #d3dce6;font:inherit;border-radius:7px;padding:7px 12px;color:inherit}
+button{cursor:pointer;background:#fff}button:hover{border-color:#148675}button.primary{background:#087b6f;color:white;border-color:#087b6f}
+button:disabled{opacity:.45;cursor:wait}button.link{border:none;background:none;color:#006b67;padding:0;text-decoration:underline}
+input{width:83px;margin:0 6px}label{white-space:nowrap}.row{justify-content:space-between}.tools{margin:16px 0 0}
+.badge{background:#e4f6f3;color:#086f64;border-radius:6px;padding:3px 8px;font-size:13px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;margin:10px 0 4px;font-size:13px}td,th{text-align:right;padding:9px 10px;border-bottom:1px solid #edf0f4}
+td:first-child,th:first-child{text-align:left}th{color:#66788e;font-weight:500;background:#f6f8fb}
+tr.pick{background:#e9f9f5}.scroll{overflow:auto;max-height:470px}section{min-width:0}details{margin-top:12px}summary{cursor:pointer;color:#3c6379}
+.bar{height:10px;border-radius:10px;display:flex;overflow:hidden;margin:14px 0;background:#edf1f6}
+.bar i{background:#5277c3}.bar i+i{background:#139c88}
+dialog{border:none;border-radius:15px;max-width:95vw;width:620px;padding:24px}dialog::backdrop{background:#10294175}
+#error{color:#b33e21;font-weight:bold;position:sticky;top:4px;background:#fff4e7;z-index:2}#error:not(:empty){padding:11px}
+@media(max-width:850px){.cards{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr;gap:0}nav,main{padding-left:12px;padding-right:12px}section,.cards>div{padding:14px}nav em{margin:0}.cards b{font-size:23px}}
+</style></head><body>
+<header><nav><strong>RiskPilot</strong><span>消费信贷 / 策略实验室</span><em>●　合成数据 · 离线模拟</em></nav></header>
+<main><h1>新客首借风险诊断</h1>
+<section id="startup" hidden>
+<h2>请从本地服务打开工作台</h2>
+<p>你打开的是 index.html 文件。风险计算需要同目录中的 Python 服务。</p>
+<p>请双击 <strong>start.cmd</strong>，保持启动窗口开启，等待浏览器自动打开。</p>
+<p>如果服务已启动，<a href="http://127.0.0.1:8765/">打开 RiskPilot 工作台</a>。</p>
+</section>
+<div id="error" role="alert"></div>
+<section id="access" hidden></section>
+<div id="workspace" hidden>
+<section>
+<div class="row"><h2>数据中心</h2><div><span id="identity" class="badge"></span>　<button id="logout">退出登录</button></div></div>
+<div class="tools"><label>样本批次　<select id="batches" style="max-width:59vw"></select></label>
+<button id="refresh">刷新</button></div>
+<div id="quality"></div>
+<form id="upload" hidden>
+<p>仅限本项目格式的合成 CSV，最大 5 MB。导入后自动冻结样本，重复文件复用原批次。</p>
+<div class="tools"><input style="width:240px;max-width:100%" id="csv" type="file" accept=".csv" required>
+<label>还款明细覆盖至 <input style="width:155px" type="date" id="until" min="2026-10-01" required></label>
+<button class="primary">校验并冻结</button></div>
+<p id="receipt" role="status"></p>
+</form>
+<div id="queue"></div>
+</section>
+<section id="audit" hidden></section>
+<div id="experiments" hidden>
+<p>2026 年 1 月 → 2 月　·　观察日 4 月 1 日　·　先找出首逾变化的来源，再比较准入策略。</p>
+<section id="editor"><form id="plan" class="row">
+<label>通过率下限<input id="floor" type="number" required min="0" max="100" step="0.01" value="65">%</label>
+<label>首逾率上限<input id="cap" type="number" required min="0" max="100" step="0.01" value="3.8">%</label>
+<button type="button" id="defaults">恢复默认</button><button class="primary">重新分析</button>
+</form></section>
+<div id="view" aria-live="polite"></div>
+<dialog id="modal"><div class="row"><h2 id="modalTitle"></h2><button onclick="el('modal').close()">关闭</button></div><div id="details"></div></dialog>
+</div></div></main><script>
+const el=id=>document.getElementById(id), pct=x=>x==null?'—':(100*x).toFixed(2)+'%', pp=x=>(x>0?'+':'')+(100*x).toFixed(2)+' pp'
+const safe=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const table=(headers,rows)=>'<div class="scroll"><table><thead><tr>'+headers.split('|').map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
+const row=(arr,cls='')=>'<tr class="'+cls+'">'+arr.map(t=>'<td>'+t+'</td>').join('')+'</tr>'
+const card=(name,value,desc,c='')=>`<div><span>${name}</span><b class="${c}">${value}</b><small>${desc}</small></div>`
+let run, busy=false
+async function request(url,data){
+ let resp
+ const headers={}
+ const token=sessionStorage.getItem('rpSession')
+ if(token)headers.Authorization='Bearer '+token
+ const file=data instanceof File
+ if(data && !file)headers['Content-Type']='application/json'
+ try{
+  resp=await fetch(url,{method:data?'POST':'GET',headers,body:file?data:JSON.stringify(data)})
+ }catch{
+  throw Error('无法连接 RiskPilot。请检查启动窗口是否仍在运行。若已关闭，请双击 start.cmd，待服务启动后刷新页面。')
+ }
+ if(!resp.headers.get('content-type')?.includes('application/json')){
+  throw Error('未收到 RiskPilot 接口数据（HTTP '+resp.status+'）。请通过 start.cmd 打开的地址访问工作台。')
+ }
+ const result=await resp.json()
+ if(resp.status===401 && token){sessionStorage.removeItem('rpSession');location.reload()}
+ if(!resp.ok)throw Error(typeof result.detail==='string'?result.detail:'请核对输入参数')
+ return result
+}
+async function guarded(fn){
+ if(busy)return
+ busy=true;el('error').textContent=''
+ document.querySelectorAll('button,select,input').forEach(b=>b.disabled=true)
+ try{await fn()}catch(err){
+  if(!run)el('view').textContent=''
+  el('error').textContent=err.message
+ }
+ finally{busy=false;document.querySelectorAll('button,select,input').forEach(b=>b.disabled=false)}
+}
+async function calculate(){
+ run=await request('/api/analyze',{batch_id:el('batches').value,floor_bp:Math.round(+el('floor').value*100),cap_bp:Math.round(+el('cap').value*100)})
+ render()
+ await loadQueue(false)
+}
+function analyze(){guarded(calculate)}
+el('plan').onsubmit=e=>{e.preventDefault();analyze()}
+el('defaults').onclick=()=>{el('plan').reset();analyze()}
+el('plan').oninput=()=>{el('view').textContent='目标已修改，点击重新分析查看结果。'}
+function advance(action){
+ guarded(async()=>{
+ run=await request('/api/runs/'+run.id,{version:run.version,action,reason:el('reason')?.value||''})
+ render();await loadQueue(false);el('stage').scrollIntoView({block:'center'})
+ })
+}
+function show(name){
+ guarded(async()=>{
+ const data=await request('/api/runs/'+run.id+'/changes/'+name)
+ el('modalTitle').textContent=name+' 新增拦截 · '+data.length+' 笔'
+ el('details').innerHTML=table('申请|渠道|评分|机构数|首逾',data.map(x=>row([safe(x.id),x.channel,x.score,x.orgs,x.y?'是':'否'])))
+ el('modal').showModal()
+ })
+}
+function render(){
+ const a=run.metrics, b=a.before,d=a.after
+ const sum=k=>a.parts.reduce((v,x)=>v+x[k],0)
+ const st=run.stage,cur=run.policies.find(p=>p.name===run.choice)
+ const stages={DEV:'开发回测',REVIEW:'等待评审',SHADOW:'影子对照',RECHECK:'超限复查',OBSERVED:'观察达标',PAUSED:'已暂停',RETURNED:'已退回',FAILED:'验证失败'}
+ const btn=(i,t)=>`<button class="primary" onclick="advance('${i}')">${t}</button>`
+ const actions={DEV:cur?btn('validate','冻结 '+run.choice+' 并验证 5 月'):'',REVIEW:'<input style="width:230px" id="reason" maxlength="300" placeholder="填写模拟评审意见">'+btn('approve','批准影子对照')+btn('return','退回'),SHADOW:btn('observe','查看 8 月表现'),RECHECK:btn('pause','暂停影子对照'),OBSERVED:btn('pause','暂停影子对照')}
+ const evidence=(title,x)=>x?`<p>${title}　通过 ${x.passed} 笔（${pct(x.pass_rate)}）　首逾 ${x.bad} / ${x.passed}（${pct(x.risk)}）　<b class="${x.meets?'accent':'warn'}">${x.meets?'达标':'未达标'}</b></p>`:''
+ const pieces=[sum('mix'),sum('within')]
+ const showBar=a.change>0&&pieces.every(x=>x>=0)&&sum('other')===0
+ el('view').innerHTML=`
+ <div class="cards">${card('1 月首逾率',pct(b.risk),b.bad+' / '+b.mature+' 笔成熟')}
+ ${card('2 月首逾率',pct(d.risk),d.bad+' / '+d.mature+' 笔成熟','warn')}
+ ${card('首逾变化',pp(a.change),a.alert?'达到 1.00 pp 告警线':'未告警','warn')}
+ ${card('2 月通过率',pct(d.pass_rate),d.passed+' / '+d.total+' 笔申请')}</div>
+ <div class="grid"><section><h2>01　渠道贡献</h2>
+ <p>渠道结构 ${pp(sum('mix'))}　·　组内风险 ${pp(sum('within'))}</p>
+ ${showBar?'<div class="bar">'+pieces.map(x=>'<i style="width:'+100*x/a.change+'%"></i>').join('')+'</div>':''}
+ ${table('渠道|1 月首逾|2 月首逾|结构|组内',a.parts.map(x=>row([x.channel,pct(x.before.risk),pct(x.after.risk),pp(x.mix),pp(x.within)])))}
+ <small>按成熟放款笔数加权。该分解不说明因果关系。</small></section>
+ <section><h2>02　下钻渠道 ${run.channel} · 机构数 ≥ 4</h2>
+ ${table('评分段|首逾 / 成熟|首逾率',run.cells.filter(c=>c.orgs==='≥ 4'&&c.mature).map(x=>row([x.band,x.bad+' / '+x.mature,pct(x.risk)])))}
+ <small>机构数为首次申请前 30 日去重值。历史拒绝件不计入表现。</small></section></div>
+ <section><div class="row"><h2>03　方案比较</h2><span class="badge">${run.policies.filter(p=>p.eligible).length} / ${run.policies.length} 可推荐</span></div>
+ <p>${run.report}</p>
+ ${table('方案|额外排除条件|通过率|首逾率|新拦截 / 首逾|Lift|判断',run.policies.map(p=>row([p.name,safe(p.title),pct(p.pass_rate),pct(p.risk),
+ `<button class="link" onclick="show('${p.name}')">${p.removed} / ${p.removed_bad}</button>`,p.lift?.toFixed(2)??'—',p.reasons.join('、')||'达标'],p.name===run.choice?'pick':'')))}
+ <small>点击新增拦截笔数查看原始样例。表格可滚动查看所有条件。</small></section>
+ <section id="stage"><div class="row"><h2>04　策略验证与评审</h2><span class="badge">${stages[st]}</span></div>
+ <p>${run.knowledge.REVIEW_GATE_V1} ${st==='DEV'?'同一批数据只能冻结一套目标进行 5 月验证。请先确定目标。':st==='REVIEW'?'请使用策略复核人账号登录，核对验证结果并填写意见。':''}</p>
+ ${evidence('5 月独立验证',run.oot)}${evidence('8 月影子观察',run.shadow)}
+ ${run.ticket?'<p class="warn">复查单 '+run.ticket+' · 影子指标超出冻结目标</p>':''}
+ <div class="tools">${role===(st==='DEV'?'analyst':'reviewer')?actions[st]||'':''}</div>
+ <details><summary>运行记录与口径 · ${run.id.slice(0,10)}</summary><p>${run.trace.join(' → ')}</p>
+ ${Object.values(run.knowledge).map(s=>'<p>'+s+'</p>').join('')}
+ ${run.history.map(x=>'<p>'+x.actor+' · '+x.action+' '+safe(x.reason)+'</p>').join('')}</details></section>`
+}
+if(location.protocol==='file:'){
+ el('startup').hidden=false
+}
+</script><script src="console.js"></script></body></html>

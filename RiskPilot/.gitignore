@@ -1,0 +1,73 @@
+# 本地环境变量与密钥，保留脱敏的配置模板
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+
+# Python 虚拟环境、缓存、测试与构建产物
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Vue、Node.js 与 TypeScript
+node_modules/
+.vite/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# 本地信贷数据、数据库与模拟样本
+data/
+datasets/
+local_data/
+uploads/
+pgdata/
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.parquet
+*.jsonl
+*.duckdb
+*.duckdb.wal
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+
+# 运行日志、回测结果、模型与导出文件
+logs/
+*.log
+outputs/
+exports/
+artifacts/
+*.pkl
+*.joblib
+*.onnx
+*.tmp
+
+# 本地编辑器与系统文件
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+!applications.csv
